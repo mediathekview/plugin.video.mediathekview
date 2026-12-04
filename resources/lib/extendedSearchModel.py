@@ -17,23 +17,13 @@ class ExtendedSearchModel(object):
         self.logger = appContext.MVLOGGER.get_new_logger('ExtendedSearchModel')
         self.settings = appContext.MVSETTINGS
         self.id = int(time.time())
+        self.reset()
         self.name = pName
-        self.channel = []
-        self.title = []
         self.setShow(pName)
-        self.showId = []
-        self.showStartLetter = []
-        self.exactMatchForShow = 0
-        self.description = []
-        self.excludeTitle = []
         self.setExcludeTitle(self.settings.getBlacklist())
-        self.minLength = 0
         self.setMinLength((self.settings.getMinLength()))
-        self.ignoreTrailer = 1
         self.setIgnoreTrailer(self.settings.getNoFutur())
-        self.maxResults = 0
         self.setMaxResults(self.settings.getMaxResults())
-        self.recentOnly = 0
         self.when = self.id
         #
         #
@@ -68,12 +58,13 @@ class ExtendedSearchModel(object):
         self.title = []
         self.show = []
         self.showId = []
+        self.quick = []
         self.showStartLetter = []
         self.exactMatchForShow = 0
         self.description = []
         self.excludeTitle = []
         self.minLength = 0
-        self.ignoreTrailer = 0
+        self.ignoreTrailer = 1
         self.maxResults = 0
         self.recentOnly = 0
 
@@ -101,6 +92,9 @@ class ExtendedSearchModel(object):
 
     def getTitle(self):
         return self.title
+
+    def getQuick(self):
+        return self.quick
 
     def getDescription(self):
         return self.description
@@ -147,6 +141,9 @@ class ExtendedSearchModel(object):
 
     def getTitleAsString(self):
         return '|'.join(self.title)
+
+    def getQuickAsString(self):
+        return ' '.join(self.quick)
 
     def getDescriptionAsString(self):
         return '|'.join(self.description)
@@ -212,6 +209,13 @@ class ExtendedSearchModel(object):
         else:
             pValue = pValue.split('|')
         self.title = pValue
+
+    def setQuick(self, pValue):
+        if pValue is None or pValue == "":
+            pValue = []
+        else:
+            pValue = pValue.split(' ')
+        self.quick = pValue
 
     def setDescription(self, pValue):
         if pValue is None or pValue == "":
@@ -349,6 +353,23 @@ class ExtendedSearchModel(object):
             sql += ")"
         return (sql, params)
 
+    def generateQuickSearch(self):
+        sql = ""
+        params = []
+        if len(self.getQuick()) > 0:
+            sql += " ("
+            inner_sql = []
+            for conditionString in self.getQuick():
+                exp = "%" + conditionString + "%"
+                params.append(exp)
+                params.append(exp)
+                inner_sql.append("(showname LIKE ? OR title LIKE ?)")
+            sql += " AND ".join(inner_sql)
+            sql += ")"
+    
+        return (sql, params)
+
+
     #
     def generateShowTitleDescription(self):
         sql = ""
@@ -434,7 +455,8 @@ class ExtendedSearchModel(object):
             'F' + self.getIgnoreTrailerAsString() + \
             'M' + self.getMaxResultsAsString() + \
             'N' + self.getExactMatchForShowAsString() + \
-            'R' + self.getRecentOnlyAsString()
+            'R' + self.getRecentOnlyAsString() + \
+            'Q' + self.getQuickAsString()
 
     #
     def toDict(self):
@@ -445,6 +467,8 @@ class ExtendedSearchModel(object):
             "title" : self.title,
             "show" : self.show,
             "showId" : self.showId,
+            "showStartLetter" : self.showStartLetter,
+            "quick" : self.quick,
             "description" : self.description,
             "excludeTitle" : self.excludeTitle,
             "minLength" : self.minLength,
@@ -456,18 +480,21 @@ class ExtendedSearchModel(object):
             }
 
     def fromDict(self, aObject):
-        self.id = aObject["id"]
-        self.name = aObject["name"]
-        self.channel = aObject["channel"]
-        self.title = aObject["title"]
-        self.show = aObject["show"]
-        self.showId = aObject["showId"]
-        self.description = aObject["description"]
-        self.excludeTitle = aObject["excludeTitle"]
-        self.minLength = aObject["minLength"]
-        self.ignoreTrailer = aObject["ignoreTrailer"]
-        self.maxResults = aObject["maxResults"]
-        self.exactMatchForShow = aObject["exactMatchForShow"]
-        self.recentOnly = aObject["recentOnly"]
-        self.when = aObject["when"]
+        # entries saved by older versions lack some of the keys
+        self.id = aObject.get("id", self.id)
+        self.name = aObject.get("name", "")
+        self.channel = aObject.get("channel", [])
+        self.title = aObject.get("title", [])
+        self.show = aObject.get("show", [])
+        self.showId = aObject.get("showId", [])
+        self.showStartLetter = aObject.get("showStartLetter", [])
+        self.quick = aObject.get("quick", [])
+        self.description = aObject.get("description", [])
+        self.excludeTitle = aObject.get("excludeTitle", [])
+        self.minLength = aObject.get("minLength", 0)
+        self.ignoreTrailer = aObject.get("ignoreTrailer", 0)
+        self.maxResults = aObject.get("maxResults", 0)
+        self.exactMatchForShow = aObject.get("exactMatchForShow", 0)
+        self.recentOnly = aObject.get("recentOnly", 0)
+        self.when = aObject.get("when", self.when)
         return self
